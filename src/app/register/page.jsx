@@ -8,6 +8,8 @@ import { Button } from '@/components/ui/button'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { toast } from 'sonner'
+import { useMutation } from '@tanstack/react-query'
+import api from '@/lib/axios'
 
 const nigerianStates = [
   'Abia', 'Adamawa', 'Akwa Ibom', 'Anambra', 'Bauchi', 'Bayelsa', 'Benue',
@@ -18,12 +20,20 @@ const nigerianStates = [
   'Federal Capital Territory'
 ]
 
+const userRoles = [
+  'farmer',
+  'admin'
+]
+
 const Page = () => {
   const router = useRouter()
   const [step, setStep] = useState(1)
   const [formData, setFormData] = useState({
     fullName: '',
-    phoneNumber: '',
+    phone: '',
+    email: '',
+    role: '',
+    password: '',
     state: '',
     nationalId: ''
   })
@@ -35,21 +45,69 @@ const Page = () => {
     })
   }
 
-  const handleNext = () => {
-    if (formData.fullName && formData.phoneNumber) {
-      setStep(2)
-    } else {
-      toast.error('Please fill in all required fields')
+  // Registration mutation
+  const registerMutation = useMutation({
+    mutationFn: async (data) => {
+      const response = await api.post('/auth/register', data)
+      return response.data
+    },
+    onSuccess: (data) => {
+      toast.success('Registration successful! Please login.')
+      router.push('/login')
+    },
+    onError: (error) => {
+      // Handle validation errors from backend
+      const errorData = error.response?.data
+      
+      if (errorData?.data && Array.isArray(errorData.data)) {
+        // Display each validation error
+        errorData.data.forEach((err) => {
+          if (err.message && Array.isArray(err.message)) {
+            err.message.forEach((msg) => {
+              toast.error(msg)
+            })
+          }
+        })
+      } else if (errorData?.message) {
+        // Display general error message
+        toast.error(errorData.message)
+      } else {
+        // Fallback error message
+        toast.error('Registration failed. Please try again.')
+      }
     }
+  })
+
+  const handleNext = () => {
+    // Validate step 1 fields
+    if (!formData.fullName || !formData.phone || !formData.email || !formData.password) {
+      toast.error('Please fill in all required fields')
+      return
+    }
+
+    // Client-side password validation
+    if (formData.password.length < 8) {
+      toast.error('Password must be at least 8 characters')
+      return
+    }
+
+    setStep(2)
   }
 
   const handleRegister = () => {
-    if (formData.state && formData.nationalId) {
-      router.push('/login')
-      toast.success('Registration successful! Please login.')
-    } else {
+    // Validate step 2 fields
+    if (!formData.state || !formData.nationalId || !formData.role) {
       toast.error('Please fill in all required fields')
+      return
     }
+
+    // Client-side National ID validation
+    if (formData.nationalId.length !== 11) {
+      toast.error('National ID must be exactly 11 digits')
+      return
+    }
+
+    registerMutation.mutate(formData)
   }
 
   return (
@@ -77,17 +135,52 @@ const Page = () => {
               <div className='flex flex-col items-start mt-8 w-full gap-4'>
                 <div className='flex flex-col w-full'>
                   <label className='font-semibold text-sm'>Full Name*</label>
-                  <Input name='fullName'value={formData.fullName}onChange={handleInputChange}placeholder='Enter your full name as it appears on your ID' />
+                  <Input 
+                    name='fullName'
+                    value={formData.fullName}
+                    onChange={handleInputChange}
+                    placeholder='Enter your full name as it appears on your ID' 
+                  />
                 </div>
                 <div className='flex flex-col w-full'>
                   <label className='font-semibold text-sm'>Phone Number*</label>
-                  <Input name='phoneNumber'type='tel'value={formData.phoneNumber}onChange={handleInputChange}placeholder='+234 xxx xxx xxx' />
+                  <Input 
+                    name='phone'
+                    type='tel'
+                    value={formData.phone}
+                    onChange={handleInputChange}
+                    placeholder='+234 xxx xxx xxx' 
+                  />
+                </div>
+                <div className='flex flex-col w-full'>
+                  <label className='font-semibold text-sm'>Email*</label>
+                  <Input 
+                    name='email'
+                    type='email'
+                    value={formData.email}
+                    onChange={handleInputChange}
+                    placeholder='Enter your email' 
+                  />
+                </div>
+                <div className='flex flex-col w-full'>
+                  <label className='font-semibold text-sm'>Password* (min. 8 characters)</label>
+                  <Input 
+                    name='password'
+                    type='password'
+                    value={formData.password}
+                    onChange={handleInputChange}
+                    placeholder='Create a password'
+                    minLength={8}
+                  />
                 </div>
               </div>
             </div>
             <div className='flex items-center justify-between w-full mt-2'>
               <Link href='/' className='text-gray-400'>Back</Link>
-              <Button onClick={handleNext}className='bg-[#1D6502] text-white border-2 rounded-full cursor-pointer mt-4 w-max'> 
+              <Button 
+                onClick={handleNext}
+                className='bg-[#1D6502] text-white border-2 rounded-full cursor-pointer mt-4 w-max'
+              > 
                 Next  
               </Button>
             </div>
@@ -112,7 +205,12 @@ const Page = () => {
               <div className='flex flex-col items-start mt-8 w-full gap-4'>
                 <div className='flex flex-col w-full'>
                   <label className='font-semibold text-sm'>State*</label>
-                  <select name='state' value={formData.state} onChange={handleInputChange} className='flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50' >
+                  <select 
+                    name='state' 
+                    value={formData.state} 
+                    onChange={handleInputChange} 
+                    className='flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50' 
+                  >
                     <option value=''>Select your state</option>
                     {nigerianStates.map((state) => (
                       <option key={state} value={state}>
@@ -122,17 +220,47 @@ const Page = () => {
                   </select>
                 </div>
                 <div className='flex flex-col w-full'>
-                  <label className='font-semibold text-sm'>National ID / BVN / NIN*</label>
-                  <Input  name='nationalId' type='text' value={formData.nationalId} onChange={handleInputChange} placeholder='Enter your National ID'  />
+                  <label className='font-semibold text-sm'>Role*</label>
+                  <select 
+                    name='role' 
+                    value={formData.role} 
+                    onChange={handleInputChange} 
+                    className='flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50' 
+                  >
+                    <option value=''>Select your Role</option>
+                    {userRoles.map((role) => (
+                      <option key={role} value={role}>
+                        {role.charAt(0).toUpperCase() + role.slice(1)}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div className='flex flex-col w-full'>
+                  <label className='font-semibold text-sm'>National ID / BVN / NIN* (11 digits)</label>
+                  <Input  
+                    name='nationalId' 
+                    type='text' 
+                    value={formData.nationalId} 
+                    onChange={handleInputChange} 
+                    placeholder='Enter your 11-digit National ID'
+                    maxLength={11}
+                  />
                 </div>
               </div>
             </div>
             <div className='flex items-center justify-between w-full mt-2'>
-              <button onClick={() => setStep(1)}className='text-gray-400 cursor-pointer'>
+              <button 
+                onClick={() => setStep(1)}
+                className='text-gray-400 cursor-pointer'
+              >
                 Back
               </button>
-              <Button onClick={handleRegister}className='bg-[#1D6502] text-white border-2 rounded-full cursor-pointer mt-4 w-max'> 
-                Register 
+              <Button 
+                onClick={handleRegister}
+                disabled={registerMutation.isPending}
+                className='bg-[#1D6502] text-white border-2 rounded-full cursor-pointer mt-4 w-max'
+              > 
+                {registerMutation.isPending ? 'Registering...' : 'Register'}
               </Button>
             </div>
             <Link href='/login' className='text-[#1D6502] text-center text-sm'>Back to Login</Link>
