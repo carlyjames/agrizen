@@ -22,7 +22,6 @@ const nigerianStates = [
 
 const userRoles = [
   'farmer',
-  'admin'
 ]
 
 const Page = () => {

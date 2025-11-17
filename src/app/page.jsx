@@ -123,7 +123,6 @@ export default function Home() {
                 ))}
               </Box>
 
-              {/* Login and Register buttons - hidden on mobile */}
               <Box sx={{ display: { xs: 'none', md: 'flex' }, gap: 2 }}>
                 <Link href='/login'>
                   <Button className='bg-transparent text-yellow-400 border-2 rounded-full border-yellow-400 hover:bg-yellow-400 hover:text-white cursor-pointer'>
@@ -142,7 +141,6 @@ export default function Home() {
             </Toolbar>
           </Container>
         </AppBar>
-        {/* banner content */}
         <div className='flex flex-col items-start gap-2 justify-center text-center flex-grow px-4 md:px-8 lg:w-2/3' >
           <div className='border-2 border-yellow-400 text-yellow-400 rounded-full p-2 px-4'>Innovative Digital Solutions for Farmers</div>
           <h1 className='text-3xl md:text-5xl text-left font-bold text-white mb-4' style={{ textShadow: '2px 2px 4px rgba(0, 0, 0, 0.5)' }}>Empowering Farmers with Seamless Digital Solutions</h1>
@@ -173,7 +171,6 @@ export default function Home() {
           <p>Scalable for communities</p>
         </div>
       </div>
-      {/* sections */}
       <div id="about">
         <About />
       </div>

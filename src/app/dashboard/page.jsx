@@ -6,6 +6,7 @@ import withAuth from '@/lib/withAuth';
 import { Card, CardContent, CardHeader, CardTitle } from '../../components/ui/card';
 import { Tabs, TabsContent } from '../../components/ui/tabs';
 import { useFarmerData } from '@/hooks/useFarmer';
+import { useAdmin } from '@/hooks/useAdmin';
 
 import {
   Users, ShoppingBasket, Sprout, TrendingUp,
@@ -37,25 +38,45 @@ const MetricSkeleton = () => (
 );
 
 const getMetricsByRole = (role, data = {}) => {
-  const { loans } = data;
+  const { totalLoans, generalLoans } = data;
+  
+  // Extract loan data correctly from the nested structure
+  const loanData = totalLoans?.data?.[0] || {};
+  const loanAmount = parseFloat(loanData.totalLoanAmount) || 0;
+  const loanCount = parseInt(loanData.totalLoanCount) || 0;
+  const loanStatus = loanData.status || 'N/A';
+
+  const generalLoanCount = generalLoans?.meta?.total
+  
+  console.log('Extracted loan data:', { loanAmount, loanCount, loanStatus });
+  console.log('Extracted general data:', { generalLoanCount });
 
   switch (role) {
     case 'admin':
       return [
-        { title: 'Total Farmers', count: 0, icon: <Users className='text-blue-500' />, icon_bg: 'bg-blue-100' },
-        { title: 'Total Loans', count: 0, icon: <Package className='text-[#1D6502]' />, icon_bg: 'bg-[#1D6502]/10' },
+        { 
+          title: 'Total Farmers', 
+          count: 3, 
+          icon: <Users className='text-blue-500' />, 
+          icon_bg: 'bg-blue-100' 
+        },
+        { 
+          title: 'Total Loans', 
+          count: generalLoanCount, 
+          amount: loanAmount,
+          icon: <Package className='text-[#1D6502]' />, 
+          icon_bg: 'bg-[#1D6502]/10' 
+        },
       ];
     case 'farmer':
       return [
         {
           title: 'Loan Status',
-          amount: '₦50,000',
-          count: loans?.length || 0,
+          amount: loanAmount,
+          count: loanCount,
+          status: loanStatus,
           icon: <Sprout className='text-[#1D6502]' />,
           icon_bg: 'bg-[#1D6502]/10',
-          progress: 65, // This should come from API
-          totalAmount: 100000,
-          paidAmount: 65000,
           url: '/dashboard/my-loans'
         },
       ];
@@ -70,7 +91,9 @@ function Page() {
   const [isMounted, setIsMounted] = useState(false);
   const prevMetricsRef = useRef([]);
 
-  const { loans, loansLoading } = useFarmerData();
+  const { totalLoans, totalLoansLoading } = useFarmerData();
+    const { generalLoans, generalLoansLoading } = useAdmin();
+
 
   // Load user from localStorage
   useEffect(() => {
@@ -91,17 +114,22 @@ function Page() {
   useEffect(() => {
     if (!user?.role || !isMounted) return;
 
-    // Check if we're still loading data for farmers
-    if (user.role === 'farmer' && loansLoading) {
+    if (user.role === 'farmer' && totalLoansLoading) {
+      console.log('Still loading loans...');
+      return;
+    }
+    if (user.role === 'admin' && generalLoansLoading) {
       console.log('Still loading loans...');
       return;
     }
 
-    const metricsData = {
-      loans: user.role === 'farmer' ? loans : null,
-    };
+    console.log('Total loans data:', totalLoans);
 
-    console.log('Metrics data:', metricsData);
+    const metricsData = {
+      totalLoans: totalLoans,
+      generalLoans: generalLoans,
+
+    };
 
     const updatedMetrics = getMetricsByRole(user.role, metricsData);
     console.log('Updated metrics:', updatedMetrics);
@@ -111,12 +139,12 @@ function Page() {
       prevMetricsRef.current = updatedMetrics;
       setMetrics(updatedMetrics);
     }
-  }, [user?.role, isMounted, loans, loansLoading]);
+  }, [user?.role, isMounted, totalLoans, totalLoansLoading, generalLoans]);
 
   const getSkeletonCount = (role) => {
     switch (role) {
       case 'admin':
-        return 4;
+        return 2;
       case 'farmer':
         return 1;
       default:
@@ -124,7 +152,36 @@ function Page() {
     }
   };
 
-  const isLoading = !isMounted || !user || (user?.role === 'farmer' && loansLoading);
+  const formatCurrency = (amount) => {
+    return new Intl.NumberFormat('en-NG', {
+      style: 'currency',
+      currency: 'NGN',
+      minimumFractionDigits: 0
+    }).format(amount || 0)
+  }
+
+  const getStatusBadge = (status) => {
+    const statusConfig = {
+      'pending': { bg: 'bg-yellow-100', text: 'text-yellow-700', label: 'Pending' },
+      'approved': { bg: 'bg-green-100', text: 'text-green-700', label: 'Approved' },
+      'rejected': { bg: 'bg-red-100', text: 'text-red-700', label: 'Rejected' },
+      'disbursed': { bg: 'bg-blue-100', text: 'text-blue-700', label: 'Disbursed' },
+    };
+
+    const config = statusConfig[status?.toLowerCase()] || { 
+      bg: 'bg-gray-100', 
+      text: 'text-gray-700', 
+      label: status || 'N/A' 
+    };
+
+    return (
+      <Badge className={`${config.bg} ${config.text} hover:${config.bg}`}>
+        {config.label}
+      </Badge>
+    );
+  };
+
+  const isLoading = !isMounted || !user || (user?.role === 'farmer' && totalLoansLoading)|| (user?.role === 'admin' && generalLoansLoading);
 
   return (
     <PageContainer scrollable={true}>
@@ -166,36 +223,31 @@ function Page() {
                   <Card key={index} className={`${metric.bg || ''}`}>
                     <CardHeader className="flex flex-row w-full items-center justify-between space-y-0 pb-2 gap-2">
                       <CardTitle className="font-medium flex flex-col gap-2 text-xl">
-                        <span className="text-sm text-muted-foreground">{metric.title}</span>
-                        <h1 className="text-3xl font-bold">{metric.amount || metric.count}</h1>
+                        <div className="flex items-center gap-2">
+                          <span className="text-sm text-muted-foreground">{metric.title}</span>
+                          {metric.status && getStatusBadge(metric.status)}
+                        </div>
+                        {user?.role === 'farmer' && (
+                        <h1 className="text-3xl font-bold">{formatCurrency(metric.amount)}</h1>
+                        )}
+                        {metric.count > 0 && (
+                          <span className="text-sm text-muted-foreground font-normal">
+                            {metric.count} 
+                          </span>
+                        )}
                       </CardTitle>
                       <div className={`p-3 rounded-full ${metric.icon_bg} h-max w-max`}>
                         {metric.icon}
                       </div>
                     </CardHeader>
                     <CardContent className="space-y-4">
-                      {metric.progress !== undefined && (
-                        <div className='flex flex-col items-start gap-2'>
-                          <p className="text-sm font-medium">Remaining balance</p>
-                          <div className='w-full bg-gray-200 h-4 rounded-full overflow-hidden'>
-                            <div
-                              className='bg-[#1D6502] h-full transition-all duration-300 ease-in-out'
-                              style={{ width: `${metric.progress}%` }}
-                            />
-                          </div>
-                          <div className='w-full flex justify-between text-sm'>
-                            <span className="text-muted-foreground">{metric.progress}% paid</span>
-                            <span className='text-[#1D6502] font-medium'>On Track</span>
-                          </div>
-                        </div>
+                      {metric.url && (
+                        <Link href={metric.url} className='block w-full'>
+                          <Button className='w-full bg-gray-200 hover:bg-gray-300 text-black'>
+                            View Details
+                          </Button>
+                        </Link>
                       )}
-
-
-                      <Link href={metric.url || '#'} className='block w-full'>
-                        <Button className='w-full bg-gray-200 hover:bg-gray-300 text-black'>
-                          View Details
-                        </Button>
-                      </Link>
                     </CardContent>
                   </Card>
                 ))
@@ -208,7 +260,7 @@ function Page() {
             {user?.role === 'farmer' && (
               <div className="grid gap-4 md:grid-cols-2">
                 <Link href='/dashboard/apply'>
-                  <Card className='bg-[#1D6502] hover:bg-[#1D6502] transition-colors cursor-pointer'>
+                  <Card className='bg-[#1D6502] hover:bg-[#1D6502]/90 transition-colors cursor-pointer'>
                     <CardHeader>
                       <CardTitle className='flex items-center gap-2 text-white font-bold'>
                         <Plus className='h-5 w-5' /> New Application
@@ -260,30 +312,33 @@ function Page() {
             {/* Admin-specific content */}
             {user?.role === 'admin' && (
               <div className="grid gap-4 md:grid-cols-2">
-                <Card>
-                  <CardHeader>
-                    <CardTitle>Recent Farmer Registrations</CardTitle>
-                  </CardHeader>
-                  <CardContent>
-                    <p className="text-sm text-muted-foreground">
-                      No recent registrations
-                    </p>
-                  </CardContent>
-                </Card>
+                <Link href='/dashboard/apply'>
+                  <Card className='bg-[#1D6502] hover:bg-[#1D6502]/90 transition-colors cursor-pointer'>
+                    <CardHeader>
+                      <CardTitle className='flex items-center gap-2 text-white font-bold'>
+                        <Users className='h-5 w-5' /> Manage all farmers
+                      </CardTitle>
+                    </CardHeader>
+                    <CardContent className="text-white">
+                      View all manage all farmers
+                    </CardContent>
+                  </Card>
+                </Link>
 
-                <Card>
-                  <CardHeader>
-                    <CardTitle>Pending Approvals</CardTitle>
-                  </CardHeader>
-                  <CardContent>
-                    <p className="text-sm text-muted-foreground">
-                      No pending approvals
-                    </p>
-                  </CardContent>
-                </Card>
+                <Link href='/dashboard/my-loans'>
+                  <Card className='bg-yellow-400 hover:bg-yellow-500 transition-colors cursor-pointer'>
+                    <CardHeader>
+                      <CardTitle className='flex items-center gap-2 text-black font-bold'>
+                        <Search className='h-5 w-5' /> Manage Loan applications
+                      </CardTitle>
+                    </CardHeader>
+                    <CardContent className="text-black">
+                      View and mange loan applications
+                    </CardContent>
+                  </Card>
+                </Link>
               </div>
             )}
-
 
           </TabsContent>
         </Tabs>

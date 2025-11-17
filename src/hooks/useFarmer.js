@@ -13,6 +13,15 @@ export const useFarmerData = () => {
     },
   });
 
+  // Fetch loans metrics
+  const { data: totalLoans, isLoading: totalLoansLoading } = useQuery({
+    queryKey: ['totalLoans'],
+    queryFn: async () => {
+      const { data } = await api.get('/loan/metric');
+      return data;
+    },
+  });
+
   // Add crop
   const addCropMutation = useMutation({
     mutationFn: async (cropData) => {
@@ -48,6 +57,8 @@ export const useFarmerData = () => {
   return {
     loans,
     loansLoading,
+    totalLoans,
+    totalLoansLoading,
     addCrop: addCropMutation.mutate,
     updateCrop: updateCropMutation.mutate,
     deleteCrop: deleteCropMutation.mutate,

@@ -21,6 +21,7 @@ const getNavItemsByRole = (role) => {
         { title: 'Dashboard', href: '/dashboard', icon: 'dashboard', label: 'Dashboard' },
         { title: 'Apply For Loan', href: '/dashboard/apply', icon: 'dashboard', label: 'Dashboard' },
         { title: 'Loans', href: '/dashboard/my-loans', icon: 'dashboard', label: 'Dashboard' },
+        { title: 'Fertilizer and Tools', href: '/dashboard/fertilizers-and-tools', icon: 'dashboard', label: 'Dashboard' },
         { title: 'Profile', href: '/dashboard/profile', icon: 'dashboard', label: 'Dashboard' },
 
       ];

@@ -165,7 +165,7 @@ const Page = () => {
               {/* Collateral Documents */}
               <div className="space-y-2">
                 <Label className="text-sm font-medium">
-                  Collateral Documents (Optional)
+                  Collateral Documents
                 </Label>
                 <div className="border-2 border-dashed border-gray-300 rounded-lg p-6 text-center">
                   <input

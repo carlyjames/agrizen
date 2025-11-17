@@ -31,6 +31,7 @@ import { useRouter } from 'next/navigation'
 import api from '@/lib/axios'
 import { toast } from 'sonner'
 import Link from 'next/link'
+import PageContainer from '@/components/Layout/PageContainer'
 
 const LoansSkeleton = () => (
   <div className="space-y-4">
@@ -209,7 +210,7 @@ const Page = () => {
   }
 
   return (
-    <div className="min-h-screen bg-gray-50 p-6">
+    <PageContainer scrollable={true} className="min-h-screen bg-gray-50 p-6">
       <div className="max-w-7xl mx-auto space-y-6">
         {/* Header */}
         <div className="flex items-center justify-between">
@@ -317,7 +318,7 @@ const Page = () => {
                           <div>
                             <p className="text-xs text-gray-500">Farmer ID</p>
                             <p className="text-xs font-medium break-all">
-                              {loan.farmerId || 'N/A'}
+                              {loan.user.fullName || 'N/A'}
                             </p>
                           </div>
                           <div>
@@ -407,7 +408,7 @@ const Page = () => {
           </AlertDialogContent>
         </AlertDialog>
       </div>
-    </div>
+    </PageContainer >
   )
 }
 
